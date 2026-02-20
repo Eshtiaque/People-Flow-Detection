@@ -1,60 +1,111 @@
-# Object Counting and Heatmap Generation for People Flow
+# 🚶 People Flow — Object Counting & Heatmap Generation
 
-This project utilizes **computer vision** techniques (YOLOv8 and ByteTrack) to detect, track, and count pedestrian movement across defined virtual lines, culminating in the generation of a **heatmap** that visualizes traffic density.
-
----
-
-## 1. Detection and Tracking Method
-
-The system employs a strong, two-step pipeline for reliable object identification and persistent tracking.
-
-### **Detection (YOLOv8)**
-
-* **Model:** `YOLOv8n (yolov8n.pt)` is used for fast and efficient object detection.
-* **Target Class:** The system filters results to **only track the “person” class** (COCO class ID: `0`).
-
-### **Tracking (ByteTrack)**
-
-* **Algorithm:** ByteTrack assigns a **unique `tracker_id`** to each detected person across frames.
-* **Purpose:** Ensures consistent tracking and prevents the same person from being counted multiple times as they cross virtual lines.
+> A real-time pedestrian detection, tracking, and spatial analytics system powered by **YOLOv8** and **ByteTrack**.
 
 ---
 
-## 2. Line Coordinates and Setup
+## 📌 Overview
 
-Two **horizontal virtual lines** are defined on a standard `1280 × 720` video frame to monitor pedestrian flow.
+This project integrates computer vision techniques to detect, track, and count pedestrian movement across defined virtual lines — and generates a **heatmap** to visualize traffic density over time.
 
-| Line               | Purpose             | Y-Coordinate | Coordinates (Start → End) | Color |
-| ------------------ | ------------------- | ------------ | ------------------------- | ----- |
-| **Line 1 (Upper)** | IN Counter Trigger  | Y = 250      | (0, 250) → (1280, 250)    | Blue  |
-| **Line 2 (Lower)** | OUT Counter Trigger | Y = 550      | (0, 550) → (1280, 550)    | Red   |
-
-### **Triggering Anchors**
-
-The `LineZone` monitors all four corners (**TOP_LEFT, TOP_RIGHT, BOTTOM_LEFT, BOTTOM_RIGHT**) of each bounding box.
-A count is triggered when **any of these anchors** crosses a defined line.
+```
+Input Video → YOLOv8 Detection → ByteTrack Tracking → Line Crossing Count → Heatmap Output
+```
 
 ---
 
-## 3. IN/OUT Counting Logic
+## 🔍 1. Detection & Tracking Pipeline
 
-The counting logic is implemented using `supervision.LineZone`, which tracks the **directional movement** of each unique `tracker_id`.
+### 🧠 Detection — YOLOv8
 
-| Counter       | Line Monitored | Direction of Movement | Description                                                                  |
-| ------------- | -------------- | --------------------- | ---------------------------------------------------------------------------- |
-| **IN Count**  | Line 1 (Upper) | **Downward**          | Registers an entry when a tracked person crosses Line 1 from above to below. |
-| **OUT Count** | Line 2 (Lower) | **Upward**            | Registers an exit when a tracked person crosses Line 2 from below to above.  |
+| Property | Value |
+|---|---|
+| Model | `yolov8n.pt` (nano, fast & efficient) |
+| Target Class | `person` (COCO class ID: `0`) |
+
+### 🔗 Tracking — ByteTrack
+
+ByteTrack assigns a **unique `tracker_id`** to each person across all frames, ensuring:
+- No double-counting as a person crosses a virtual line
+- Consistent identity even through brief occlusions
+
+---
+
+## 📐 2. Virtual Line Setup
+
+Two **horizontal virtual lines** are drawn on a `1280 × 720` video frame:
+
+| Line | Role | Y-Coordinate | Coordinates | Color |
+|---|---|---|---|---|
+| **Line 1 (Upper)** | IN Counter | `Y = 250` | `(0, 250) → (1280, 250)` | 🔵 Blue |
+| **Line 2 (Lower)** | OUT Counter | `Y = 550` | `(0, 550) → (1280, 550)` | 🔴 Red |
+
+**Triggering Anchors:** All four bounding box corners (`TOP_LEFT`, `TOP_RIGHT`, `BOTTOM_LEFT`, `BOTTOM_RIGHT`) are monitored. A count triggers when **any anchor** crosses the line.
 
 ---
 
-## 4. Heatmap Generation
+## 🔄 3. IN / OUT Counting Logic
 
-A **final heatmap (`final_heatmap.png`)** is generated to visualize areas of highest pedestrian activity.
+Directional counting is handled by `supervision.LineZone`:
 
-* The system collects the **center point (`sv.Position.CENTER`)** of each detected person in every frame.
-* The `HeatMapAnnotator` aggregates this positional data across frames.
-* The result is a **color-coded heatmap** where **hotter colors represent higher traffic density** or areas where people spent more time.
+| Counter | Line | Direction | Trigger Condition |
+|---|---|---|---|
+| ✅ **IN Count** | Line 1 (Upper) | ⬇️ Downward | Person crosses Line 1 **from above to below** |
+| 🚪 **OUT Count** | Line 2 (Lower) | ⬆️ Upward | Person crosses Line 2 **from below to above** |
 
 ---
-<!-- 
-**In summary**, this project integrates detection, tracking, directional counting, and spatial analysis into a cohesive visual analytics tool for understanding pedestrian flow. -->
+
+## 🌡️ 4. Heatmap Generation
+
+A heatmap (`final_heatmap.png`) is produced after processing the full video.
+
+- **Position tracked:** `sv.Position.CENTER` of each bounding box, every frame
+- **Aggregated by:** `HeatMapAnnotator` across all frames
+- **Output:** Color-coded map where 🔴 **hot colors = high foot traffic density**
+
+```
+Low Activity  →  [Blue → Green → Yellow → Red]  →  High Activity
+```
+
+---
+
+## 🛠️ Tech Stack
+
+| Component | Tool |
+|---|---|
+| Object Detection | [Ultralytics YOLOv8](https://github.com/ultralytics/ultralytics) |
+| Multi-Object Tracking | [ByteTrack](https://github.com/ifzhang/ByteTrack) |
+| Vision Utilities | [Supervision](https://github.com/roboflow/supervision) |
+| Heatmap Rendering | `supervision.HeatMapAnnotator` |
+
+---
+
+## 📁 Output Files
+
+| File | Description |
+|---|---|
+| `output_video.mp4` | Annotated video with tracking overlays and line counters |
+| `final_heatmap.png` | Aggregated heatmap of pedestrian positions |
+
+---
+
+## 📊 Visual Summary
+
+```
+┌─────────────────────────────────────────┐
+│                 Video Frame             │
+│                                         │
+│  ─────────────── LINE 1 (IN) ────────── │  ← Y=250 (Blue)
+│                                         │
+│        [Pedestrian bounding boxes]      │
+│                                         │
+│  ─────────────── LINE 2 (OUT) ───────── │  ← Y=550 (Red)
+│                                         │
+└─────────────────────────────────────────┘
+```
+
+---
+
+<p align="center">
+  Built with ❤️ using <strong>YOLOv8 - Eshtiaque Ahmed</strong>
+</p>
